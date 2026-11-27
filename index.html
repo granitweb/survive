@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SURVIVE">
+<title>SURVIVE — трекер привычек</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Пиксельный шрифт Terminus (OFL), @font-face в style.css -->
+<link rel="preload" href="vendor/fonts/TerminusTTF-4.49.3.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="images/demon.png?v=1" as="image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Пиксельные значки 8×8 (PIX_ICONS) app.js кладёт сюда при запуске -->
+<svg class="sprite" aria-hidden="true" focusable="false"></svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-row">
+      <div id="logo"></div>
+      <button class="streak-pill" id="streakPill" data-act="tab" data-id="today" aria-label="Серия"></button>
+    </div>
+    <div class="topbar-date" id="topDate"></div>
+    <h1 class="topbar-title" id="topTitle">Сегодня</h1>
+  </header>
+
+  <main>
+    <section class="tab" data-tab="today" id="tabToday"></section>
+    <section class="tab" data-tab="money" id="tabMoney" hidden></section>
+    <section class="tab" data-tab="goals" id="tabGoals" hidden></section>
+    <section class="tab" data-tab="stats" id="tabStats" hidden></section>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Разделы">
+  <button class="tabbar-btn" data-act="tab" data-id="today"><svg class="ico" aria-hidden="true"><use href="#i-demon"/></svg><span>Сегодня</span></button>
+  <button class="tabbar-btn" data-act="tab" data-id="money"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg><span>Капитал</span></button>
+  <button class="tabbar-btn" data-act="tab" data-id="goals"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg><span>Цели</span></button>
+  <button class="tabbar-btn" data-act="tab" data-id="stats" aria-label="Статистика"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Стат.</span></button>
+</nav>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle">
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</dialog>
+
+<div class="celebrate" id="celebrate" hidden role="dialog" aria-modal="true" aria-labelledby="celebrateText">
+  <div class="demon is-new is-done" aria-hidden="true"></div>
+  <div class="celebrate-text" id="celebrateText" lang="en"><span class="sr-only">SURVIVED TODAY</span><span class="typed" aria-hidden="true">SURVIVED TODAY</span><span class="cursor" aria-hidden="true"></span></div>
+  <div class="celebrate-num" id="celebrateNum">DAY 001</div>
+  <p class="celebrate-sub" id="celebrateSub"></p>
+  <button class="btn btn-primary btn-wide" data-act="celebrate-close">Продолжить</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="importInput" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
