@@ -116,6 +116,45 @@ function pixelLogo(lines) {
   return `<svg class="logo" viewBox="0 0 ${width} ${h}" role="img" aria-label="${lines.join(' ').replace('_', '')}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
 }
 
+/* Крупные числа — свой пиксельный шрифт 5×7 в SVG. У Terminus ноль перечёркнут, и на 32px черта
+   выглядела как скол («000»). Масштаб целый: ×4 = 28px высотой, ×3 — для узких плиток */
+const NUM_FONT = {
+  0: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  1: ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+  2: ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
+  3: ['####.', '....#', '....#', '.###.', '....#', '....#', '####.'],
+  4: ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
+  5: ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'],
+  6: ['.###.', '#....', '#....', '####.', '#...#', '#...#', '.###.'],
+  7: ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...'],
+  8: ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
+  9: ['.###.', '#...#', '#...#', '.####', '....#', '....#', '.###.'],
+  '-': ['....', '....', '....', '####', '....', '....', '....'],
+  '+': ['.....', '..#..', '..#..', '#####', '..#..', '..#..', '.....'],
+  ',': ['..', '..', '..', '..', '..', '.#', '#.'],
+  '.': ['.', '.', '.', '.', '.', '.', '#'],
+  ':': ['.', '#', '.', '.', '.', '#', '.'],
+  '%': ['##..#', '##..#', '...#.', '..#..', '.#...', '#..##', '#..##'],
+  ' ': ['..', '..', '..', '..', '..', '..', '..'],
+  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+};
+// Ширина в клетках — чтобы выбрать масштаб, если число не влезает
+const numCols = text => [...text.replace(/[−—]/g, '-')].reduce((w, ch) => w + (NUM_FONT[ch] ? NUM_FONT[ch][0].length + 1 : 0), -1);
+function big(text, scale = 4) {
+  const t = String(text).replace(/[−—]/g, '-');
+  let x = 0, d = '';
+  for (const ch of t) {
+    const g = NUM_FONT[ch];
+    if (!g) continue;
+    d += pixPath(g, x);
+    x += g[0].length + 1;
+  }
+  const w = Math.max(1, x - 1);
+  return `<svg class="pxnum" viewBox="0 0 ${w} 7" width="${w * scale}" height="${7 * scale}" shape-rendering="crispEdges" role="img" aria-label="${esc(text)}"><path d="${d}"/></svg>`;
+}
+
 /* Мозг — готовая лента images/brain.png (tools/brain.py): 24 кадра оборота + тусклый кадр «не отмечено».
    Задержка анимации — от общих часов страницы: перерисовка (innerHTML) не сбрасывает оборот на начало */
 const BRAIN_SPIN_S = 7.2; // = длительность brain-spin в style.css
@@ -611,7 +650,7 @@ function renderToday(info) {
     <div class="card streak-card ${info.status === 'done' ? 'is-done' : 'is-off'} ${justSurvived ? 'is-new' : ''}" data-title="статус">
       <span class="freeze-badge ${S.freeze.have ? '' : 'is-empty'}" title="Заморозки: закрывают пропущенный день. +1 за каждые ${FREEZE_EVERY} дней серии, максимум ${FREEZE_MAX}">[*] ${S.freeze.have}<span class="sr-only"> ${plural(S.freeze.have, 'заморозка', 'заморозки', 'заморозок')}</span></span>
       <div class="orbit-wrap">${codeRainHtml()}<div class="orbit">${ringHtml()}${brainHtml(info.status === 'done')}</div></div>
-      <div class="streak-num"><span lang="en">DAY</span> ${pad3(info.current)}</div>
+      <div class="streak-num">${big(`DAY ${pad3(info.current)}`)}</div>
       <div class="streak-label">рекорд ${info.longest} · <span id="countdownWarn" hidden>!! </span>до новых суток <span id="countdown" role="timer">--:--:--</span></div>
       ${info.status === 'done'
         ? (S.checkins[t]
@@ -627,22 +666,22 @@ function renderToday(info) {
     <div class="tiles">
       <div class="card tile">
         <div class="tile-label">${icon('trophy')}Рекорд</div>
-        <div class="tile-num ${info.longest ? '' : 'is-muted'}">${info.longest}</div>
+        <div class="tile-num ${info.longest ? '' : 'is-muted'}">${big(info.longest)}</div>
         <div class="tile-foot">${plural(info.longest, 'день', 'дня', 'дней')} подряд</div>
       </div>
       <div class="card tile">
         <div class="tile-label">${icon('calendar-check')}Сегодня</div>
-        <div class="tile-num ${info.todayCount ? '' : 'is-muted'}">${info.todayCount}</div>
+        <div class="tile-num ${info.todayCount ? '' : 'is-muted'}">${big(info.todayCount)}</div>
         <div class="tile-foot">${plural(info.todayCount, 'отметка', 'отметки', 'отметок')} · всего <b>${info.total}</b></div>
       </div>
       <button class="card tile" data-act="tab" data-id="money">
         <span class="tile-label">${icon('wallet')}Капитал</span>
-        <span class="tile-num is-dot ${net.num.startsWith('-') ? 'is-neg' : ''}">${esc(net.num)}<small>${net.unit ? esc(net.unit) + ' ' : ''}${esc(S.settings.currency)}</small></span>
+        <span class="tile-num is-dot ${net.num.startsWith('-') ? 'is-neg' : ''}">${big(net.num, 3)}<small>${net.unit ? esc(net.unit) + ' ' : ''}${esc(S.settings.currency)}</small></span>
         <span class="tile-foot">чистый, по формуле</span>
       </button>
       <button class="card tile" data-act="tab" data-id="goals">
         <span class="tile-label">${icon('target')}Цели</span>
-        <span class="tile-num ${avgGoal === null ? 'is-muted' : ''}">${avgGoal === null ? '—' : fmtPct(avgGoal)}</span>
+        <span class="tile-num ${avgGoal === null ? 'is-muted' : ''}">${big(avgGoal === null ? '-' : fmtPct(avgGoal))}</span>
         ${avgGoal === null ? '<span class="tile-foot">целей нет</span>' : `<span class="bar"><i style="width:${avgGoal}%"></i></span>`}
       </button>
     </div>
@@ -720,20 +759,117 @@ function backupBanner() {
   return `<div class="banner">${icon('download')}<span class="banner-text">${age === null ? 'Данные хранятся только в этом браузере. Сохраните копию в файл.' : `Последняя копия — ${days(age)} назад.`}</span><button class="btn btn-sm" data-act="export">Сохранить</button></div>`;
 }
 
+/* График чистого капитала — пиксельный: SVG из клеток ×2 (152×72, на узких экранах 128×72).
+   Точечная сетка, линия в 2 клетки по Брезенхему, растровая заливка под ней, наконечник по тренду */
+let chartDays = 30;
+let chartReveal = false; // «прорисовка» графика — только при открытии вкладки или смене периода, не на каждый render()
+// Чистый капитал на конец каждого дня — один проход по операциям, отсортированным по дню и времени.
+// История считается по текущим категориям и их знакам (поменяли знак — пересчитается и прошлое)
+function netSeries(days) {
+  const sign = new Map(live(S.cats).filter(c => c.sign !== 0).map(c => [c.id, c.sign]));
+  const ops = S.ops.filter(o => sign.has(o.cat)).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.t - b.t));
+  const val = new Map();
+  let net = 0, i = 0;
+  return days.map(d => {
+    for (; i < ops.length && ops[i].day <= d; i++) {
+      const o = ops[i], prev = val.get(o.cat) || 0, next = o.kind === 'set' ? o.amount : prev + o.amount;
+      val.set(o.cat, next);
+      net += sign.get(o.cat) * (next - prev);
+    }
+    return net;
+  });
+}
+function cellsPath(cells, w) {
+  // клетки y*w+x → пробеги по строкам, как у pixPath
+  const rows = new Map();
+  for (const k of cells) { const y = Math.floor(k / w); (rows.get(y) || rows.set(y, []).get(y)).push(k % w); }
+  let d = '';
+  for (const [y, xs] of rows) {
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i < xs.length; i++) {
+      let len = 1;
+      while (xs[i + len] === xs[i] + len) len++;
+      d += `M${xs[i]} ${y}h${len}v1h-${len}z`;
+      i += len - 1;
+    }
+  }
+  return d;
+}
+function capitalChart() {
+  if (!S.ops.length) return `<div class="card chart-card" data-title="график капитала"><p class="settings-note">График появится после первой записи в любой категории.</p></div>`;
+  // Ширина в клетках — от ширины карточки (поля страницы 28, карточки 24, рамки 4), кратно 8, не больше 152
+  const inner = Math.min(480, document.documentElement.clientWidth) - 56;
+  const W = Math.max(96, Math.min(152, Math.floor(inner / 2 / 8) * 8)), H = 72, TOP = 8, BOT = H - 3;
+  const t = today(), n = chartDays;
+  const days = Array.from({ length: n }, (_, i) => addDays(t, i - n + 1));
+  const vals = netSeries(days);
+  let min = Math.min(...vals), max = Math.max(...vals);
+  const lo = min, hi = max;
+  if (min === max) { const pad = Math.max(Math.abs(min) * .1, 100000); min -= pad; max += pad; }
+  const X = i => Math.round(1 + i * (W - 8) / (n - 1));
+  const Y = v => Math.round(BOT - (v - min) / (max - min) * (BOT - TOP));
+  const L = { grid: new Set(), fill: new Set(), zero: new Set(), line: new Set(), dot: new Set() };
+  const put = (layer, x, y) => { if (x >= 0 && x < W && y >= 0 && y < H) L[layer].add(y * W + x); };
+
+  for (let y = BOT; y >= 0; y -= 8) for (let x = 0; x < W; x += 2) put('grid', x, y);   // точечная сетка
+  for (let x = 0; x < W; x += 16) for (let y = 0; y <= BOT; y += 2) put('grid', x, y);
+  if (min < 0 && max > 0) { const y0 = Y(0); for (let x = 0; x < W; x++) if (x % 4 < 2) put('zero', x, y0); }
+
+  const pts = vals.map((v, i) => [X(i), Y(v)]);
+  const colTop = new Map();
+  for (let i = 1; i < pts.length; i++) {                                                 // Брезенхем
+    let [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      put('line', x0, y0); put('line', x0, y0 + 1);                                     // толщина 2 клетки
+      colTop.set(x0, Math.min(colTop.get(x0) ?? H, y0));
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+  for (const [x, top] of colTop) for (let y = top + 2; y <= BOT; y++) if ((x + y) % 4 === 0) put('fill', x, y); // растр под линией
+  const opDays = new Set(S.ops.map(o => o.day));
+  if (n <= 30) days.forEach((d, i) => { if (opDays.has(d)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) put('dot', pts[i][0] + a, pts[i][1] + b); });
+  const [lx, ly] = pts[n - 1];
+  const trend = vals[n - 1] - vals[0];
+  if (trend) for (let r = 0; r < 3; r++) for (let a = -r; a <= r; a++) put('dot', lx + a, trend > 0 ? ly - 5 + r : ly + 6 - r); // наконечник
+
+  const svg = `<svg class="chart${chartReveal ? ' is-reveal' : ''}" viewBox="0 0 ${W} ${H}" width="${W * 2}" height="${H * 2}" shape-rendering="crispEdges" aria-hidden="true">
+    ${['grid', 'fill', 'zero', 'line', 'dot'].map(k => `<path class="c-${k}" d="${cellsPath(L[k], W)}"/>`).join('')}</svg>`;
+  const change = vals[n - 1] - vals[0];
+  return `<div class="card chart-card" data-title="график капитала">
+    <div class="seg chart-seg" role="group" aria-label="Период">${[7, 30, 90].map(d => `<button class="${d === n ? 'is-on' : ''}" data-act="chart-days" data-id="${d}" aria-pressed="${d === n}">${d} дн</button>`).join('')}</div>
+    <div class="chart-box" role="img" aria-label="Чистый капитал за ${days.length} дн.: от ${esc(fmtMoney(lo))} до ${esc(fmtMoney(hi))}, изменение ${esc(fmtMoney(change, { sign: true }))}">
+      <span class="chart-max">${esc(fmtMoney(hi))}</span>${svg}<span class="chart-min">${esc(fmtMoney(lo))}</span>
+    </div>
+    <div class="chart-foot"><span>${fmtDay(days[0])}</span><span>${change ? `за период <b>${esc(fmtMoney(change, { sign: true }))}</b>` : 'без изменений'}</span><span>сегодня</span></div>
+  </div>`;
+}
+
+// Наибольший целый масштаб, при котором сумма и подпись валюты помещаются в карточку
+function netScale(text) {
+  const avail = Math.min(480, document.documentElement.clientWidth) - 56 - 8 - S.settings.currency.length * 8;
+  return [4, 3, 2].find(s => numCols(text) * s <= avail) || 1;
+}
+
 function renderMoney() {
   const cats = live(S.cats);
   const net = netCapital();
   const full = spaces(nf.format(Math.abs(net) / 100));
   const numText = (net < 0 ? '-' : '') + full;
-  const size = Math.min(54, Math.floor(300 / Math.max(1, numText.length * 0.62)));
   const formula = cats.filter(c => c.sign !== 0).map((c, i) => `${c.sign < 0 ? '− ' : i ? '+ ' : ''}<b>${esc(c.title)}</b>`).join(' ');
   const recent = [...S.ops].sort((a, b) => b.t - a.t).slice(0, 8);
 
   $('#tabMoney').innerHTML = `
     <div class="card net-card" data-title="чистый капитал">
-      <div class="net-num ${net < 0 ? 'is-neg' : ''}" style="font-size:${size}px">${esc(numText)}<span class="cur">${esc(S.settings.currency)}</span></div>
+      <div class="net-num ${net < 0 ? 'is-neg' : ''}">${big(numText, netScale(numText))}<span class="cur">${esc(S.settings.currency)}</span></div>
       <div class="net-formula">${formula ? `= ${formula}` : 'Ни одна категория не входит в итог'}</div>
     </div>
+    ${capitalChart()}
     <div class="dot-grid">
       ${cats.map(c => {
         const v = compact(catValue(c.id));
@@ -743,7 +879,7 @@ function renderMoney() {
         return `<button class="dot-tile ${c.sign === 0 ? 'is-ignored' : ''}" data-act="cat-open" data-id="${c.id}">
           <span class="dt-head"><span class="dt-title">${esc(c.title)}</span>${icon(c.icon)}</span>
           <span class="dt-sub">${SIGN_TEXT[c.sign]}</span>
-          <span class="dt-num">${esc(v.num)}<small>${v.unit ? esc(v.unit) + ' ' : ''}${esc(S.settings.currency)}</small></span>
+          <span class="dt-num">${big(v.num, 3)}<small>${v.unit ? esc(v.unit) + ' ' : ''}${esc(S.settings.currency)}</small></span>
           <span class="dt-bars" aria-hidden="true">${bars}</span>
           <span class="dt-foot"><span>14 дн.</span><span>сегодня</span></span>
         </button>`;
@@ -797,7 +933,7 @@ function goalCard(g) {
   }
   return `<article class="card goal ${isDone ? 'is-done' : ''}">
     <div class="goal-head"><button class="goal-title" data-act="goal-open" data-id="${g.id}">${esc(g.title)}</button>${dead}</div>
-    <div class="goal-pct">${fmtPct(i.pct)}</div>
+    <div class="goal-pct">${big(fmtPct(i.pct))}</div>
     <div class="bar ${isDone ? 'is-done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${i.pct}" aria-label="${esc(g.title)}"><i style="width:${i.pct}%"></i></div>
     ${meta.length ? `<div class="goal-meta">${meta.join(' · ')}</div>` : ''}
     ${isDone ? '' : `<div class="goal-actions">
@@ -847,22 +983,22 @@ function renderStats(info) {
     <div class="tiles">
       <div class="card tile">
         <div class="tile-label">${icon('brain')}Серия</div>
-        <div class="tile-num ${info.status === 'done' ? '' : 'is-muted'}">${info.current}</div>
+        <div class="tile-num ${info.status === 'done' ? '' : 'is-muted'}">${big(info.current)}</div>
         <div class="tile-foot">Рекорд: <b>${info.longest}</b></div>
       </div>
       <div class="card tile">
         <div class="tile-label">${icon('calendar-check')}Всего отметок</div>
-        <div class="tile-num">${info.total}</div>
+        <div class="tile-num">${big(info.total)}</div>
         <div class="tile-foot">${info.first ? `С <b>${fmtDay(info.first, true)}</b>` : 'Пока пусто'}</div>
       </div>
       <div class="card tile">
         <div class="tile-label">${icon('clock')}Обычно отмечаю</div>
-        <div class="tile-num ${avgMin === null ? 'is-muted' : ''}">${avgMin === null ? '—' : `${pad(Math.floor(avgMin / 60))}:${pad(avgMin % 60)}`}</div>
+        <div class="tile-num ${avgMin === null ? 'is-muted' : ''}">${big(avgMin === null ? '-' : `${pad(Math.floor(avgMin / 60))}:${pad(avgMin % 60)}`)}</div>
         <div class="tile-foot">среднее время</div>
       </div>
       <div class="card tile">
         <div class="tile-label">${icon('trophy')}Цели</div>
-        <div class="tile-num ${avgGoal === null ? 'is-muted' : ''}">${avgGoal === null ? '—' : fmtPct(avgGoal)}</div>
+        <div class="tile-num ${avgGoal === null ? 'is-muted' : ''}">${big(avgGoal === null ? '-' : fmtPct(avgGoal))}</div>
         ${avgGoal === null ? `<div class="tile-foot">выполнено: <b>${doneGoals}</b></div>` : `<div class="bar"><i style="width:${avgGoal}%"></i></div><div class="tile-foot" style="margin-top:8px">выполнено: <b>${doneGoals}</b></div>`}
       </div>
     </div>
@@ -973,17 +1109,37 @@ function dayTick() {
 }
 
 /* ===================== Нижний лист ===================== */
+/* Блокировка прокрутки страницы под окном. iPhone игнорирует overflow:hidden у body при прокрутке пальцем,
+   поэтому body фиксируется на месте и после закрытия возвращается туда же. Причины (лист, праздник) — набором:
+   закрытие одного не снимает блокировку, пока открыто другое (close у <dialog> приходит асинхронно) */
+const lockReasons = new Set();
+let lockedY = 0;
+function lockScroll(reason) {
+  if (!lockReasons.size) {
+    lockedY = window.scrollY;
+    Object.assign(document.body.style, { position: 'fixed', top: `-${lockedY}px`, left: '0', right: '0' });
+  }
+  lockReasons.add(reason);
+}
+function unlockScroll(reason) {
+  if (!lockReasons.delete(reason) || lockReasons.size) return;
+  Object.assign(document.body.style, { position: '', top: '', left: '', right: '' });
+  window.scrollTo({ top: lockedY, behavior: 'instant' });
+}
+
 const sheet = $('#sheet');
 function openSheet(html) {
   if (!$('#celebrate').hidden) return; // праздник поверх всего: лист не открываем, он закрыл бы оверлей (top layer)
   $('#sheetBody').innerHTML = html;
-  if (!sheet.open) sheet.showModal();
+  if (!sheet.open) { lockScroll('sheet'); sheet.showModal(); }
   $('#sheetBody').scrollTop = 0;
 }
 function closeSheet() { if (sheet.open) sheet.close(); }
 sheet.addEventListener('close', () => {
   const el = $('#toast');
   if (el.parentNode === sheet) document.body.append(el);
+  sheet.classList.remove('kb');
+  unlockScroll('sheet');
 });
 sheet.addEventListener('click', e => {
   if (e.target !== sheet) return;
@@ -1054,7 +1210,7 @@ function openCat(id) {
   const v = catValue(c.id);
   const ops = catOps(c.id).reverse().slice(0, 40);
   openSheet(`${sheetHead(esc(c.title), SIGN_TEXT[c.sign])}
-    <div class="sheet-value">${esc((v < 0 ? '-' : '') + spaces(nf.format(Math.abs(v) / 100)))}<small>${esc(S.settings.currency)}</small></div>
+    <div class="sheet-value">${big((v < 0 ? '-' : '') + spaces(nf.format(Math.abs(v) / 100)), 3)}<small>${esc(S.settings.currency)}</small></div>
     <form class="sheet-body" style="padding:0;overflow:visible" data-form="op" data-id="${c.id}">
       <div class="seg" role="radiogroup" aria-label="Действие">
         <label><input type="radio" name="kind" value="plus" checked><span>${icon('plus')} Прибавить</span></label>
@@ -1138,15 +1294,20 @@ function softDelete(item, label, after) {
 const ACTIONS = {
   tab(id) {
     if (!TAB_TITLES[id]) return;
+    chartReveal = id === 'money' && currentTab !== 'money';
     currentTab = id;
     try { sessionStorage.setItem('ogonek:tab', id); } catch { /* приватный режим */ }
     render();
-    window.scrollTo(0, 0);
+    chartReveal = false;
+    if (lockReasons.size) lockedY = 0; // окно ещё закрывается — после снятия блокировки новая вкладка откроется сверху
+    else window.scrollTo(0, 0);
   },
   'sheet-close': closeSheet,
   'celebrate-close'() {
+    if ($('#celebrate').hidden) return;
     $('#celebrate').hidden = true;
     document.documentElement.classList.remove('is-locked');
+    unlockScroll('celebrate');
     document.querySelectorAll('.app, .tabbar').forEach(n => { n.inert = false; });
     $('#streakPill').focus({ preventScroll: true });
   },
@@ -1173,6 +1334,7 @@ const ACTIONS = {
   },
   'yesterday-open': openYesterday,
   'client-day': openClientDay,
+  'chart-days'(id) { chartDays = [7, 30, 90].includes(+id) ? +id : 30; chartReveal = true; render(); chartReveal = false; },
   'clients-prev'() { clientMonth--; render(); },
   'clients-next'() { clientMonth = Math.min(0, clientMonth + 1); render(); },
   'client-delete'(id) {
@@ -1391,6 +1553,7 @@ function showCelebrate(info, earned) {
     : `До рекорда — ${days(info.longest - info.current)}.`;
   $('#celebrateSub').textContent = sub;
   box.hidden = false;
+  lockScroll('celebrate');
   document.documentElement.classList.add('is-locked');
   document.querySelectorAll('.app, .tabbar').forEach(n => { n.inert = true; });
   box.querySelector('button').focus({ preventScroll: true });
@@ -1469,6 +1632,44 @@ window.addEventListener('storage', e => {
   S = load();
   render();
 });
+
+/* ===================== Телефон: клавиатура и двойное касание ===================== */
+// Видимая часть экрана (без клавиатуры iPhone): окно не уезжает под клавиатуру и прижимается к верху видимой области
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const syncViewport = () => {
+    if (vv.scale > 1.05) return; // щипок тоже уменьшает видимую область — это не клавиатура
+    document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+    document.documentElement.style.setProperty('--vvt', `${Math.round(vv.offsetTop)}px`);
+    sheet.classList.toggle('kb', vv.height < window.innerHeight * .8);
+  };
+  vv.addEventListener('resize', syncViewport);
+  vv.addEventListener('scroll', syncViewport);
+  syncViewport();
+}
+// Двойное касание не приближает страницу. touch-action: manipulation на телефоне пользователя не хватило,
+// поэтому второе быстрое касание в то же место гасим сами, а нажатие на кнопку передаём вручную —
+// иначе быстрые повторные «+1%» терялись бы. Поля ввода и подписи не трогаем. Щипок двумя пальцами остаётся
+let lastTap = { t: 0, x: 0, y: 0 };
+let touchStart = null;
+document.addEventListener('touchstart', e => {
+  const p = e.touches[0];
+  touchStart = e.touches.length === 1 ? { t: e.timeStamp, x: p.clientX, y: p.clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (e.touches.length || e.changedTouches.length !== 1 || !touchStart) return;
+  const p = e.changedTouches[0];
+  // Тап — короткое касание почти без сдвига; свайп и остановка прокрутки пальцем — не тап
+  const isTap = e.timeStamp - touchStart.t < 300 && Math.abs(p.clientX - touchStart.x) < 10 && Math.abs(p.clientY - touchStart.y) < 10;
+  if (!isTap) { lastTap.t = 0; return; }
+  const quick = e.timeStamp - lastTap.t < 350 && Math.abs(p.clientX - lastTap.x) < 30 && Math.abs(p.clientY - lastTap.y) < 30;
+  lastTap = { t: e.timeStamp, x: p.clientX, y: p.clientY };
+  if (!quick || !e.cancelable || e.target.closest('input, textarea, select, label, summary')) return;
+  e.preventDefault();
+  lastTap.t = 0; // третье касание — снова обычное
+  const btn = e.target.closest('[data-act], button');
+  if (btn && !btn.disabled) btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+}, { passive: false });
 
 /* ===================== Старт ===================== */
 $('#logo').innerHTML = pixelLogo(['BRAIN', '_TRACKER']);

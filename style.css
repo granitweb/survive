@@ -36,8 +36,8 @@
 /* touch-action: manipulation — без приближения двойным нажатием (и без задержки тапа). Ставим на все элементы:
    свойство не наследуется дальше прокручиваемых блоков (лист с формой, html). Щипок двумя пальцами остаётся */
 *, *::before, *::after { box-sizing: border-box; border-radius: 0 !important; touch-action: manipulation; }
-html { -webkit-text-size-adjust: 100%; background: var(--bg); }
-html:has(dialog[open]), html.is-locked { overflow: hidden; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); scrollbar-gutter: stable; } /* полоса прокрутки не «прыгает» при блокировке */
+::backdrop { touch-action: manipulation; }
 body {
   margin: 0;
   background: var(--bg);
@@ -71,6 +71,8 @@ button:disabled { cursor: default; opacity: .35; }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 /* Пиксельные значки 8×8 — рисует app.js (PIX_ICONS). 16px = ровно 2 экранных пикселя на пиксель значка */
 .ico { width: 16px; height: 16px; flex: none; fill: currentColor; shape-rendering: crispEdges; }
+/* Крупные числа своим пиксельным шрифтом (big() в app.js); размер задан атрибутами width/height */
+.pxnum { display: inline-block; vertical-align: bottom; fill: currentColor; flex: none; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -294,6 +296,24 @@ html:has(dialog[open]) .code-row, html.is-locked .code-row { animation-play-stat
 .week-day.is-today:not(.is-active) .week-dot { border-color: var(--accent); border-style: dashed; }
 .week-day.is-future .week-dot { border-color: var(--hover); }
 
+/* ---------- график капитала (пиксельный, SVG ×2 из capitalChart в app.js) ---------- */
+.chart-seg { margin-bottom: 10px; }
+.chart-seg button { min-height: 40px; color: var(--muted); text-transform: uppercase; }
+.chart-seg button + button { border-left: 2px solid var(--line-dim); }
+.chart-seg button.is-on { background: var(--text); color: var(--bg); }
+.chart-box { display: flex; flex-direction: column; gap: 4px; }
+.chart-max, .chart-min { color: var(--muted); }
+.chart { display: block; margin: 0 auto; }
+.chart .c-grid { fill: var(--line-dim); }
+.chart .c-fill { fill: var(--line); }
+.chart .c-zero { fill: var(--muted); }
+.chart .c-line { fill: var(--accent); }
+.chart .c-dot { fill: var(--heat-4); }
+.chart.is-reveal { animation: chart-in .6s steps(12) both; } /* прорисовка слева направо при открытии вкладки */
+@keyframes chart-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.chart-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted); }
+.chart-foot b { color: var(--text); }
+
 /* ---------- клиенты: календарь месяца ---------- */
 .cnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .cnav-title { text-transform: uppercase; }
@@ -423,24 +443,26 @@ html:has(dialog[open]) .code-row, html.is-locked .code-row { animation-play-stat
 .credits a { color: var(--muted); }
 
 /* ---------- нижний лист = окно с двойной рамкой ═ ---------- */
+/* Окно всегда по центру видимой части экрана (раньше на телефоне прижималось к низу).
+   --vvh/--vvt — видимая область без клавиатуры (app.js, visualViewport); с клавиатурой — к верху видимой области */
 .sheet {
-  width: 100%;
+  width: calc(100% - 24px);
   max-width: 480px;
-  max-height: 90vh;
-  max-height: 90dvh;
-  margin: auto auto 0;
+  max-height: calc(100vh - 32px);
+  max-height: calc(var(--vvh, 100dvh) - 32px);
+  margin: auto;
   padding: 0;
   border: 6px double var(--text);
-  border-bottom: 0;
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
 }
+.sheet.kb { margin: calc(var(--vvt, 0px) + 12px) auto auto; max-height: calc(var(--vvh, 100dvh) - 24px); }
 .sheet[open] { display: flex; flex-direction: column; animation: sheet-in .2s steps(4); }
 .sheet::backdrop { background: rgba(0, 0, 0, .85); }
 @keyframes sheet-in { from { transform: translateY(32px); opacity: 0; } }
 .sheet-grip { display: none; }
-.sheet-body { display: flex; flex-direction: column; gap: 14px; padding: 12px 12px calc(var(--safe-b) + 18px); overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body { display: flex; flex-direction: column; gap: 14px; padding: 12px 12px 18px; overflow-y: auto; overscroll-behavior: contain; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sheet-title { margin: 0; font-size: 16px; overflow-wrap: anywhere; text-transform: uppercase; }
 .sheet-title::before { content: '> '; color: var(--accent); }
@@ -495,7 +517,6 @@ html:has(dialog[open]) .code-row, html.is-locked .code-row { animation-play-stat
 @media (min-width: 560px) {
   .app { border-left: 2px solid var(--line-dim); border-right: 2px solid var(--line-dim); }
   .tabbar { border-left: 2px solid var(--line-dim); border-right: 2px solid var(--line-dim); }
-  .sheet { margin: auto; border-bottom: 6px double var(--text); }
 }
 @media (hover: hover) {
   .habit-main:hover, .dot-tile:hover, button.tile:hover { background: var(--hover); }
