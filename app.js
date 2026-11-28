@@ -24,7 +24,8 @@ const TAB_TITLES = { today: 'Сегодня', money: 'Капитал', goals: '�
 const SIGN_TEXT = { 1: '+ к капиталу', '-1': '− из капитала', 0: 'не входит в итог' };
 
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTHS_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const MONTHS_SHORT = ['янв','фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 // В пиксельном шрифте Terminus нет знака ₽ — по умолчанию пишем словом
 const DEFAULT_CURRENCY = 'руб';
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -39,14 +40,14 @@ const pad3 = n => String(n).padStart(3, '0');
 
 /* ===================== Пиксельная графика ===================== */
 // Карта «#» → SVG-путь: подряд идущие пиксели строки — одним прямоугольником
-function pixPath(rows, ox = 0) {
+function pixPath(rows, ox = 0, oy = 0) {
   let d = '';
   rows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
       if (row[x] !== '#') continue;
       let len = 1;
       while (row[x + len] === '#') len++;
-      d += `M${ox + x} ${y}h${len}v1h-${len}z`;
+      d += `M${ox + x} ${oy + y}h${len}v1h-${len}z`;
       x += len - 1;
     }
   });
@@ -55,7 +56,7 @@ function pixPath(rows, ox = 0) {
 
 // Значки 8×8 — свои, вместо Lucide (у него круги и скругления). Ключи совпадают со старыми: CAT_ICONS хранятся в данных
 const PIX_ICONS = {
-  demon: ['#......#', '##....##', '.######.', '##.##.##', '########', '#.#..#.#', '.######.', '..####..'],
+  brain: ['..####..', '.#.#..#.', '#.#.##.#', '#..#..##', '##.#.#.#', '.#..##.#', '..####..', '...##...'],
   eye: ['........', '..####..','.#....#.', '#..##..#', '#..##..#', '.#....#.', '..####..', '........'],
   wallet: ['.######.', '#......#', '########', '#......#', '#...####', '#...#..#', '#...####', '########'],
   target: ['########', '#......#', '#.####.#', '#.####.#', '#.####.#', '#.####.#', '#......#', '########'],
@@ -90,24 +91,117 @@ const PIX_ICONS = {
 document.querySelector('.sprite').insertAdjacentHTML('beforeend', Object.entries(PIX_ICONS)
   .map(([name, rows]) => `<symbol id="i-${name}" viewBox="0 0 8 8"><path d="${pixPath(rows)}"/></symbol>`).join(''));
 
-// Логотип: свой пиксельный шрифт 5×7 + красная «тень» на пиксель вправо-вниз
+// Логотип: свой блочный пиксельный шрифт 7×8 со срезанными углами — в духе заголовка «ENTER THE _VOID»
+// из референса (тот шрифт — заказной/платный, поэтому свой). «_» — толстое подчёркивание, как в референсе
 const PIX_FONT = {
-  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
-  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
-  V: ['#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
-  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
-  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  B: ['######.', '##...##', '##...##', '######.', '##...##', '##...##', '##...##', '######.'],
+  R: ['######.', '##...##', '##...##', '######.', '##.##..', '##..##.', '##...##', '##...##'],
+  A: ['.#####.', '##...##', '##...##', '##...##', '#######', '##...##', '##...##', '##...##'],
+  I: ['#######', '..###..', '..###..', '..###..', '..###..', '..###..', '..###..', '#######'],
+  N: ['##...##', '###..##', '####.##', '##.####', '##..###', '##...##', '##...##', '##...##'],
+  T: ['#######', '#######', '..###..', '..###..', '..###..', '..###..', '..###..', '..###..'],
+  C: ['.######', '##.....', '##.....', '##.....', '##.....', '##.....', '##.....', '.######'],
+  K: ['##...##', '##..##.', '##.##..', '####...', '####...', '##.##..', '##..##.', '##...##'],
+  E: ['#######', '##.....', '##.....', '######.', '##.....', '##.....', '##.....', '#######'],
+  _: ['.......', '.......', '.......', '.......', '.......', '.......', '#######', '#######'],
 };
-function pixelLogo(word) {
-  let x = 0, d = '';
-  for (const ch of word) { d += pixPath(PIX_FONT[ch], x); x += 6; }
-  return `<svg class="logo" viewBox="0 0 ${x} 8" role="img" aria-label="${word}" shape-rendering="crispEdges"><path class="sh" transform="translate(1 1)" d="${d}"/><path class="fg" d="${d}"/></svg>`;
+function pixelLogo(lines) {
+  let d = '', width = 0;
+  lines.forEach((line, row) => {
+    let x = 0;
+    for (const ch of line) { d += pixPath(PIX_FONT[ch], x, row * 10); x += 8; }
+    width = Math.max(width, x - 1);
+  });
+  const h = lines.length * 10 - 2;
+  return `<svg class="logo" viewBox="0 0 ${width} ${h}" role="img" aria-label="${lines.join(' ').replace('_', '')}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
 }
 
-/* Голова демона — готовая лента images/demon.png (3 кадра 96×80: спит / просыпается / горит),
-   рисует tools/demon.py. CSS листает кадры steps(), в разметке — только <div class="demon">. */
-const demonHtml = state => `<div class="demon ${state}" aria-hidden="true"></div>`;
+/* Мозг — готовая лента images/brain.png (tools/brain.py): 24 кадра оборота + тусклый кадр «не отмечено».
+   Задержка анимации — от общих часов страницы: перерисовка (innerHTML) не сбрасывает оборот на начало */
+const BRAIN_SPIN_S = 7.2; // = длительность brain-spin в style.css
+// Отрицательная задержка от общих часов: анимация после перерисовки продолжается с той же фазы
+const phase = period => `animation-delay:-${((performance.now() / 1000) % period).toFixed(2)}s`;
+const brainHtml = (done, id = '') => `<div class="brain ${done ? 'is-done' : ''}" ${id ? `id="${id}"` : ''} aria-hidden="true"${done ? ` style="${phase(BRAIN_SPIN_S)}"` : ''}></div>`;
+
+/* Кольцо-отсчёт до новых суток вокруг мозга: 48 радиальных полосок по 30 минут, 0 — сверху, по часовой.
+   Горят оставшиеся, текущая мигает. Пиксели полосок считаются для четверти круга и зеркалятся —
+   иначе растеризация дала бы разные полоски на диагоналях. Сетка 128×128, на экране ×2 = 256px. */
+const RING_N = 48;
+const RING_PATHS = (() => {
+  const C = 63.5, R0 = 54, R1 = 62, q = RING_N / 4;
+  const ticks = Array.from({ length: RING_N }, () => new Set());
+  for (let i = 0; i < q; i++) {                       // правая верхняя четверть
+    const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / RING_N;
+    const cos = Math.cos(a), sin = Math.sin(a);
+    for (let r = R0; r <= R1; r += .25) {
+      for (const w of [-.5, .5]) {                    // толщина 2 клетки — смещение поперёк луча
+        const x = Math.floor(C + r * cos - w * sin), y = Math.floor(C + r * sin + w * cos);
+        ticks[i].add(`${x},${y}`);                    // и зеркала: слева, снизу, слева снизу
+        ticks[RING_N - 1 - i].add(`${127 - x},${y}`);
+        ticks[2 * q - 1 - i].add(`${x},${127 - y}`);
+        ticks[2 * q + i].add(`${127 - x},${127 - y}`);
+      }
+    }
+  }
+  return ticks.map(cells => [...cells].map(s => { const [x, y] = s.split(','); return `M${x} ${y}h1v1h-1z`; }).join(''));
+})();
+const ringHtml = () => `<svg class="ring" viewBox="0 0 128 128" shape-rendering="crispEdges" aria-hidden="true"><path class="disc" d="${DISC_PATH}"/>${RING_PATHS.map(d => `<path d="${d}"/>`).join('')}</svg>`;
+
+/* Бегущие строки кода вокруг кольца: 16 строк по 16px, чётные едут влево, нечётные вправо.
+   Шаг ровно 1px (steps по ширине) — пиксельный шрифт не размывается. Фрагменты выдуманные */
+const CODE_BITS = [
+  'while(alive){ think(); }', 'mov eax,[ebp+8]', '0x3F 0xA2 0x00 0xFF', 'const brain = new Cortex(0x7F);',
+  'if (streak > 0) survive();', 'def neuron(x): return max(0, x)', 'SELECT day FROM log WHERE done=1;',
+  'jmp 0x0040_1F2C', 'for (i=0;i<n;i++) sync(i);', 'git commit -m "day++"', 'xor ecx, ecx', 'await focus.load();',
+  '>> 11010110 00101101', 'push rbp ; save', 'synapse.fire(0.83)', 'return habits.filter(ok);', '[ OK ] mounted /mind',
+  'sudo rm -rf /doubt', 'int 0x80', 'memory[0x2A] = dream;', 'cogito ergo sum', 'kill -9 procrastination',
+  'λx.x(x)', 'cmp al, 0x1B', 'let money = earn - spend;', 'echo $GOAL >> /dev/brain', 'ping 127.0.0.1 -t',
+];
+// Строки собираются один раз при загрузке. Копия ≥ 60 символов (шире карточки), строка = две копии подряд —
+// сдвиг ровно на одну копию даёт бесшовный цикл. Шаг — ровно один символ (8px): «бежит» посимвольно, как в терминале
+const CODE_ROWS = Array.from({ length: 16 }, (_, r) => {
+  let seed = (r + 1) * 2654435761 >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let text = '';
+  while (text.length < 60) text += CODE_BITS[Math.floor(rnd() * CODE_BITS.length)] + ' '.repeat(2 + Math.floor(rnd() * 5));
+  const chars = text.length;
+  return { html: esc(text + text), chars, dur: +(chars * 8 / (22 + rnd() * 30)).toFixed(1), dir: r % 2 ? 'r' : 'l', hi: rnd() < .3 };
+});
+function codeRainHtml() {
+  const now = performance.now() / 1000;
+  return `<div class="code-rain" aria-hidden="true">${CODE_ROWS.map(c =>
+    `<div class="code-row ${c.dir}${c.hi ? ' hi' : ''}" style="--d:-${c.chars * 8}px;--t:${c.dur}s;--n:${c.chars};animation-delay:-${(now % c.dur).toFixed(2)}s">${c.html}</div>`).join('')}</div>`;
+}
+// Пиксельный диск цвета фона под кольцом: прячет код внутри круга ступенчатым краем (не сглаженной маской)
+const DISC_PATH = pixPath(Array.from({ length: 128 }, (_, y) =>
+  Array.from({ length: 128 }, (_, x) => ((x - 63.5) ** 2 + (y - 63.5) ** 2 <= 63.5 ** 2 ? '#' : '.')).join('')));
+
+function dayLeft() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1); // не 24 ч: при переводе часов сутки 23/25 ч
+  return { left: end - now, total: end - start };
+}
+// Раз в секунду: текст таймера; полоски переключаются, только когда сменилась текущая
+function tickRing() {
+  const ring = document.querySelector('#tabToday .ring');
+  const cd = document.getElementById('countdown');
+  if (!ring || !cd) return;
+  const { left, total } = dayLeft();
+  const s = Math.floor(left / 1000);
+  cd.textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  const cur = Math.min(RING_N - 1, Math.floor((1 - left / total) * RING_N));
+  const urgent = left < 2 * 3600e3 && lastStatus !== 'done'; // статус из последнего render(), без пересчёта серии раз в секунду
+  ring.classList.toggle('is-urgent', urgent);
+  document.getElementById('countdownWarn').hidden = !urgent;
+  if (ring.dataset.cur === String(cur)) return;
+  ring.dataset.cur = cur;
+  ring.querySelectorAll('path:not(.disc)').forEach((p, i) => {
+    p.setAttribute('class', i < cur ? 'off' : i === cur ? 'cur' : 'on');
+    p.style.cssText = i === cur ? phase(1) : '';
+  });
+}
+setInterval(() => { if (!document.hidden && currentTab === 'today') tickRing(); }, 1000);
 
 function plural(n, one, few, many) {
   const a = Math.abs(n) % 100, b = a % 10;
@@ -174,6 +268,7 @@ function defaultState() {
     freeze: { have: 0, earnedDay: null },
     frozen: [],   // дни, которые закрыла заморозка
     checkins: {}, // «Отметиться сегодня»: {day: {t, late?}}
+    clients: [],  // новые клиенты: {id, day (день клиента), addedDay (день записи — он идёт в серию), name, amount (коп.), kind: 'once'|'month', note, t}
     habits: [],   // {id, title, icon, emoji (старое, не показывается), createdDay, deleted, marks: {day: {t, late?}}}
     cats: DEFAULT_CATS.map(c => ({ ...c, deleted: false })),
     ops: [],      // {id, cat, kind: 'add'|'set', amount (коп.; add — со знаком, set — новое значение), delta, note, day, t}
@@ -209,6 +304,12 @@ function normalize(raw) {
   for (const [d, m] of Object.entries(raw.checkins && typeof raw.checkins === 'object' ? raw.checkins : {})) {
     if (isDay(d) && m && isT(m.t)) s.checkins[d] = m.late ? { t: m.t, late: true } : { t: m.t };
   }
+  s.clients = arr(raw.clients).filter(c => c && isDay(c.day) && isT(c.t)).map(c => ({
+    id: okId(c.id), day: c.day, addedDay: isDay(c.addedDay) ? c.addedDay : c.day,
+    name: str(c.name, 60) || 'Новый клиент',
+    amount: Number.isSafeInteger(c.amount) && c.amount >= 0 ? c.amount : 0,
+    kind: c.kind === 'month' ? 'month' : 'once', note: str(c.note, 80), t: c.t,
+  }));
 
   s.habits = arr(raw.habits).filter(h => h && typeof h === 'object').map(h => {
     const marks = {};
@@ -288,6 +389,8 @@ function activities() {
   for (const o of S.ops) if (o.kind === 'add') list.push({ day: o.day, t: o.t });
   for (const g of S.goals) for (const a of g.adds) list.push({ day: a.day, t: a.t });
   for (const [day, m] of Object.entries(S.checkins)) list.push({ day, t: m.t, late: !!m.late });
+  // Клиент засчитывает день записи, а не свой день: запись задним числом не должна «чинить» серию
+  for (const c of S.clients) list.push({ day: c.addedDay, t: c.t, late: c.addedDay !== c.day });
   return list;
 }
 function activityByDay() {
@@ -410,6 +513,8 @@ let currentTab = 'today';
 try { currentTab = sessionStorage.getItem('ogonek:tab') || 'today'; } catch { /* приватный режим */ }
 if (!TAB_TITLES[currentTab]) currentTab = 'today';
 let heatOffset = 0;
+let clientMonth = 0; // 0 — текущий месяц, -1 — прошлый…
+let lastStatus = 'none'; // статус серии из последнего render() — для «!!» у таймера
 let justSurvived = false; // глитч черепа — только в момент отметки, а не при каждой перерисовке
 
 function render() {
@@ -417,11 +522,13 @@ function render() {
   const a = document.activeElement;
   const focusKey = a && a.dataset && a.dataset.act && !sheet.contains(a) ? `[data-act="${a.dataset.act}"]${a.dataset.id ? `[data-id="${a.dataset.id}"]` : ''}${a.dataset.pct ? `[data-pct="${a.dataset.pct}"]` : ''}` : null;
   const info = streakInfo();
+  lastStatus = info.status;
   renderHeader(info);
   renderToday(info);
   renderMoney();
   renderGoals();
   renderStats(info);
+  tickRing();
   if (focusKey && document.activeElement === document.body) {
     // «Отметиться» и SURVIVED TODAY сменяют друг друга — фокус переходит на пару
     const pair = /checkin"\]$/.test(focusKey) ? '[data-act="survived"]' : focusKey === '[data-act="survived"]' ? '[data-act="checkin"]:not([data-id])' : '';
@@ -503,9 +610,9 @@ function renderToday(info) {
   $('#tabToday').innerHTML = `
     <div class="card streak-card ${info.status === 'done' ? 'is-done' : 'is-off'} ${justSurvived ? 'is-new' : ''}" data-title="статус">
       <span class="freeze-badge ${S.freeze.have ? '' : 'is-empty'}" title="Заморозки: закрывают пропущенный день. +1 за каждые ${FREEZE_EVERY} дней серии, максимум ${FREEZE_MAX}">[*] ${S.freeze.have}<span class="sr-only"> ${plural(S.freeze.have, 'заморозка', 'заморозки', 'заморозок')}</span></span>
-      ${demonHtml(`${info.status === 'done' ? 'is-done' : ''} ${justSurvived ? 'is-new' : ''}`)}
+      <div class="orbit-wrap">${codeRainHtml()}<div class="orbit">${ringHtml()}${brainHtml(info.status === 'done')}</div></div>
       <div class="streak-num"><span lang="en">DAY</span> ${pad3(info.current)}</div>
-      <div class="streak-label">${plural(info.current, 'день', 'дня', 'дней')} подряд · рекорд ${info.longest}</div>
+      <div class="streak-label">рекорд ${info.longest} · <span id="countdownWarn" hidden>!! </span>до новых суток <span id="countdown" role="timer">--:--:--</span></div>
       ${info.status === 'done'
         ? (S.checkins[t]
           ? `<button class="survived" data-act="survived" aria-pressed="true" aria-label="SURVIVED TODAY — снять отметку дня"><span lang="en">SURVIVED TODAY</span></button>`
@@ -515,6 +622,7 @@ function renderToday(info) {
       <p class="streak-hint ${hint.warn ? 'is-warn' : ''}">${esc(hint.text)}</p>
       <div class="week">${week}</div>
     </div>
+    ${clientsCard()}
     ${backup}
     <div class="tiles">
       <div class="card tile">
@@ -529,7 +637,7 @@ function renderToday(info) {
       </div>
       <button class="card tile" data-act="tab" data-id="money">
         <span class="tile-label">${icon('wallet')}Капитал</span>
-        <span class="tile-num is-dot ${net.num.startsWith('-') ? 'red' : ''}">${esc(net.num)}<small>${net.unit ? esc(net.unit) + ' ' : ''}${esc(S.settings.currency)}</small></span>
+        <span class="tile-num is-dot ${net.num.startsWith('-') ? 'is-neg' : ''}">${esc(net.num)}<small>${net.unit ? esc(net.unit) + ' ' : ''}${esc(S.settings.currency)}</small></span>
         <span class="tile-foot">чистый, по формуле</span>
       </button>
       <button class="card tile" data-act="tab" data-id="goals">
@@ -545,8 +653,65 @@ function renderToday(info) {
     ${habitsHtml}`;
 }
 
+/* Клиенты: календарь месяца как тепловая карта. Тап по дню открывает лист — запись создаёт только кнопка
+   «Добавить клиента» (случайное касание при прокрутке ничего не запишет) */
+const clientWord = n => plural(n, 'клиент', 'клиента', 'клиентов');
+function clientsCard() {
+  const t = today();
+  const now = parseDay(t);
+  const m = new Date(now.getFullYear(), now.getMonth() + clientMonth, 1);
+  const y = m.getFullYear(), mo = m.getMonth();
+  const first = dayKey(m);
+  const daysIn = new Date(y, mo + 1, 0).getDate();
+  const prefix = `${y}-${pad(mo + 1)}-`;
+  const inMonth = S.clients.filter(c => c.day.startsWith(prefix));
+  const byDay = new Map();
+  for (const c of inMonth) byDay.set(c.day, (byDay.get(c.day) || 0) + 1);
+  const cells = Array.from({ length: weekday(first) }, () => '<span class="cday is-pad" aria-hidden="true"></span>');
+  for (let d = 1; d <= daysIn; d++) {
+    const key = prefix + pad(d);
+    const n = byDay.get(key) || 0;
+    const future = key > t;
+    const cls = ['cday', n && 'has', key === t && 'td'].filter(Boolean).join(' ');
+    cells.push(`<button class="${cls}" data-act="client-day" data-id="${key}" ${future ? 'disabled aria-disabled="true"' : ''} aria-label="${d} ${MONTHS[mo]}: ${n ? `${n} ${clientWord(n)}` : 'нет новых клиентов'}"><span>${d}</span>${n ? `<span class="cmark">${n > 1 ? `x${n}` : 'x'}</span>` : ''}</button>`);
+  }
+  const once = inMonth.filter(c => c.kind === 'once').reduce((s, c) => s + c.amount, 0);
+  const monthly = inMonth.filter(c => c.kind === 'month').reduce((s, c) => s + c.amount, 0);
+  const sums = [once && `разово ${fmtMoney(once)}`, monthly && `в месяц ${fmtMoney(monthly)}`].filter(Boolean).join(' · ');
+  return `<div class="card clients-card" data-title="клиенты">
+    <div class="cnav">
+      <button class="icon-btn" data-act="clients-prev" aria-label="Прошлый месяц">${icon('chevron-left')}</button>
+      <span class="cnav-title">${MONTHS_NOM[mo]} ${y}</span>
+      <button class="icon-btn" data-act="clients-next" aria-label="Следующий месяц" ${clientMonth ? '' : 'disabled'}>${icon('chevron-right')}</button>
+    </div>
+    <div class="cgrid">${WD.map(w => `<span class="cwd" aria-hidden="true">${w}</span>`).join('')}${cells.join('')}</div>
+    <p class="csum">${inMonth.length ? `новых: <b>${inMonth.length}</b> ${clientWord(inMonth.length)}${sums ? ` · ${esc(sums)}` : ''}` : 'Нажмите на день, чтобы записать нового клиента'}</p>
+    ${monthly ? '<p class="csum-note">«в месяц» — платежи клиентов, найденных в этом месяце</p>' : ''}
+  </div>`;
+}
+
+function openClientDay(day) {
+  const list = S.clients.filter(c => c.day === day).sort((a, b) => a.t - b.t);
+  openSheet(`${sheetHead(`Клиенты · ${fmtDay(day, parseDay(day).getFullYear() !== new Date().getFullYear())}`, list.length ? `${list.length} ${clientWord(list.length)}` : 'В этот день новых клиентов не записано')}
+    ${list.length ? `<ul class="ops">${list.map(c => `<li class="op"><div class="op-text"><div class="op-title">${esc(c.name)}</div><div class="op-meta">${c.amount ? `${esc(fmtMoney(c.amount))} ${c.kind === 'month' ? 'в месяц' : 'разово'}` : 'сумма не указана'}${c.note ? ` · ${esc(c.note)}` : ''}</div></div>
+      <button class="icon-btn" data-act="client-delete" data-id="${c.id}" aria-label="Удалить клиента ${esc(c.name)}">${icon('x')}</button></li>`).join('')}</ul>` : ''}
+    <p class="sheet-section">Новый клиент</p>
+    <form class="sheet-body" style="padding:0;overflow:visible" data-form="client" data-id="${day}">
+      <label class="field"><span class="field-label">Кто клиент</span>
+        <input class="input" name="name" maxlength="60" placeholder="Новый клиент" autocomplete="off"></label>
+      <label class="field"><span class="field-label">Сколько платит, ${esc(S.settings.currency)}</span>
+        <input class="input" name="amount" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      <div class="seg" role="radiogroup" aria-label="Как платит">
+        <label><input type="radio" name="kind" value="month" checked><span>В месяц</span></label>
+        <label><input type="radio" name="kind" value="once"><span>Разово</span></label>
+      </div>
+      <input class="input" name="note" maxlength="80" placeholder="Заметка: услуга, контакт…" autocomplete="off">
+      <button class="btn btn-primary btn-wide" type="submit">Добавить клиента</button>
+    </form>`);
+}
+
 function backupBanner() {
-  const hasData = S.habits.length || S.ops.length || S.goals.length;
+  const hasData = S.habits.length || S.ops.length || S.goals.length || S.clients.length || Object.keys(S.checkins).length;
   if (!hasData) return '';
   const last = S.settings.lastExport;
   const age = last ? Math.floor((Date.now() - last) / 864e5) : null;
@@ -681,7 +846,7 @@ function renderStats(info) {
     </div>
     <div class="tiles">
       <div class="card tile">
-        <div class="tile-label">${icon('demon')}Серия</div>
+        <div class="tile-label">${icon('brain')}Серия</div>
         <div class="tile-num ${info.status === 'done' ? '' : 'is-muted'}">${info.current}</div>
         <div class="tile-foot">Рекорд: <b>${info.longest}</b></div>
       </div>
@@ -705,7 +870,7 @@ function renderStats(info) {
     <div class="card settings">
       <div class="settings-row"><label for="currencyInput">Валюта (подпись)</label>
         <input class="input" id="currencyInput" maxlength="4" value="${esc(S.settings.currency)}" autocomplete="off"></div>
-      <p class="settings-note">Всё хранится только в этом браузере, на этом устройстве. Регулярно сохраняйте копию в файл — по ней же можно перенести данные на другое устройство.</p>
+      <p class="settings-note">Всё хранится только в этом браузере, на этом устройстве. Регулярно сохраняйте копию в файл — по ней же можно перенести данные на другое устройство. В файле копии есть имена клиентов и суммы — не пересылайте его посторонним.</p>
       <p class="settings-note" id="persistNote"></p>
       <div class="btn-row">
         <button class="btn" data-act="export">${icon('download')}Сохранить</button>
@@ -810,6 +975,7 @@ function dayTick() {
 /* ===================== Нижний лист ===================== */
 const sheet = $('#sheet');
 function openSheet(html) {
+  if (!$('#celebrate').hidden) return; // праздник поверх всего: лист не открываем, он закрыл бы оверлей (top layer)
   $('#sheetBody').innerHTML = html;
   if (!sheet.open) sheet.showModal();
   $('#sheetBody').scrollTop = 0;
@@ -1006,6 +1172,20 @@ const ACTIONS = {
     if (el.dataset.keep) openYesterday(); else openHabit(id);
   },
   'yesterday-open': openYesterday,
+  'client-day': openClientDay,
+  'clients-prev'() { clientMonth--; render(); },
+  'clients-next'() { clientMonth = Math.min(0, clientMonth + 1); render(); },
+  'client-delete'(id) {
+    const idx = S.clients.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    const c = S.clients[idx];
+    commit(() => { S.clients.splice(idx, 1); });
+    openClientDay(c.day);
+    toast(`Удалён: ${c.name}`, () => {
+      commit(() => { S.clients.splice(Math.min(idx, S.clients.length), 0, c); });
+      if (sheet.open) openClientDay(c.day);
+    });
+  },
   checkin(id) {
     const late = id === 'yesterday';
     const d = late ? addDays(today(), -1) : today();
@@ -1151,6 +1331,23 @@ const FORMS = {
       if (currentTab !== 'goals') ACTIONS.tab('goals');
     }
   },
+  client(form, fd) {
+    const day = form.dataset.id;
+    if (!isDay(day) || day > today()) return;
+    const raw = String(fd.get('amount') || '').trim();
+    const amount = raw ? parseMoney(raw) : 0;
+    if (amount === null) { toast('Сумму — числом, например 15000 или 990,50'); form.amount.focus(); return; }
+    const c = {
+      id: uid(), day, addedDay: today(), name: str(fd.get('name'), 60) || 'Новый клиент', amount,
+      kind: fd.get('kind') === 'once' ? 'once' : 'month', note: str(fd.get('note'), 80), t: Date.now(),
+    };
+    commit(() => { S.clients.push(c); });
+    openClientDay(day);
+    toast(`Клиент записан: ${c.name}`, () => {
+      commit(() => { S.clients = S.clients.filter(x => x.id !== c.id); });
+      if (sheet.open) openClientDay(day);
+    });
+  },
   'goal-add'(form, fd) {
     const g = findGoal(form.dataset.id);
     const pct = Number(String(fd.get('pct')).replace(',', '.').replace('%', '').trim());
@@ -1185,6 +1382,7 @@ document.addEventListener('keydown', e => {
 
 /* ===================== Празднование, тост ===================== */
 function showCelebrate(info, earned) {
+  closeSheet(); // открытый <dialog> лежит в верхнем слое и спрятал бы праздник
   const box = $('#celebrate');
   $('#celebrateNum').textContent = `DAY ${pad3(info.current)}`;
   const sub = earned ? '+1 заморозка — она закроет день, если пропустите.'
@@ -1259,6 +1457,7 @@ function checkDay() {
   if (today() === shownDay) return;
   shownDay = today();
   heatOffset = 0;
+  clientMonth = 0;
   dayTick();
   render();
 }
@@ -1272,7 +1471,7 @@ window.addEventListener('storage', e => {
 });
 
 /* ===================== Старт ===================== */
-$('#logo').innerHTML = pixelLogo('SURVIVE');
+$('#logo').innerHTML = pixelLogo(['BRAIN', '_TRACKER']);
 dayTick();
 render();
 if (loadNote) toast(loadNote);
